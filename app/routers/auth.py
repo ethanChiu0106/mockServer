@@ -3,9 +3,9 @@ import sqlite3
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 
-from .. import crud, schemas, security
+from .. import crud, error_codes as errors, schemas, security
 from ..database import get_db_conn
 
 router = APIRouter(
@@ -24,21 +24,18 @@ def register_user(
     db: Annotated[sqlite3.Connection, Depends(get_db_conn)],
 ):
     """Register a new user with account and password."""
-    account_pattern = r"^[a-zA-Z0-9]{5,20}$"
+    account_pattern = r"^(?=.*[a-zA-Z])(?=.*[0-9])[a-zA-Z0-9]{5,20}$"
     if not re.match(account_pattern, user_data.account):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={
-                "error_code": 2001,
-                "message": "Invalid account format. Must be 5-20 alphanumeric characters.",
-            },
-        )
+        raise errors.INVALID_ACCOUNT_FORMAT.get_http_exception(status.HTTP_400_BAD_REQUEST)
+
+    password_pattern = r"^(?=.*[a-zA-Z])(?=.*[0-9])[a-zA-Z0-9]{7,20}$"
+    if not re.match(password_pattern, user_data.password):
+        raise errors.INVALID_PASSWORD_FORMAT.get_http_exception(status.HTTP_400_BAD_REQUEST)
 
     db_user = crud.get_user_by_account(db, account=user_data.account)
     if db_user:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"error_code": 2000, "message": "Account already registered"},
+        raise errors.ACCOUNT_ALREADY_REGISTERED.get_http_exception(
+            status.HTTP_400_BAD_REQUEST
         )
 
     user_create = schemas.UserCreate(
@@ -56,15 +53,9 @@ def login(
     """Authenticate user and return a token with player info."""
     user = crud.get_user_by_account(db, account=user_credentials.account)
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"error_code": 2002, "message": "Account not found"},
-        )
+        raise errors.ACCOUNT_NOT_FOUND.get_http_exception(status.HTTP_400_BAD_REQUEST)
     if not security.verify_password(user_credentials.password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"error_code": 2003, "message": "Incorrect password"},
-        )
+        raise errors.INCORRECT_PASSWORD.get_http_exception(status.HTTP_400_BAD_REQUEST)
 
     access_token_expires = timedelta(minutes=security.ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = security.create_access_token(
