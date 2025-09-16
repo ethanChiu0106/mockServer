@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+websockets
+passlib[bcrypt]
+python-jose[cryptography]
+msgpack
+python-multipart
+requests
+python-dotenv
