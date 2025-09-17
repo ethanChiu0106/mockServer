@@ -52,3 +52,12 @@ def update_user(db: sqlite3.Connection, user: schemas.UserInDB, updates: schemas
     cursor.execute("SELECT * FROM users WHERE id = ?", (user.id,))
     updated_user_row = cursor.fetchone()
     return schemas.UserInDB.model_validate(dict(updated_user_row))
+
+def update_user_password(db: sqlite3.Connection, user_id: int, hashed_password: str):
+    """Update a user's password in the database."""
+    cursor = db.cursor()
+    cursor.execute(
+        "UPDATE users SET hashed_password = ? WHERE id = ?",
+        (hashed_password, user_id),
+    )
+    db.commit()

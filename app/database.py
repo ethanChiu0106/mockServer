@@ -7,7 +7,7 @@ DATABASE_FILE = "users.db"
 
 def init_db():
     """Initialize the SQLite database and create the users table if it doesn't exist."""
-    conn = sqlite3.connect(DATABASE_FILE)
+    conn = sqlite3.connect(DATABASE_FILE, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
     # Drop the table if it exists to ensure a clean slate on each startup
@@ -36,7 +36,7 @@ async def lifespan(app: FastAPI):
 
 def get_db_conn():
     """Dependency to get a database connection."""
-    conn = sqlite3.connect(DATABASE_FILE)
+    conn = sqlite3.connect(DATABASE_FILE, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     try:
         yield conn

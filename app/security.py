@@ -4,7 +4,7 @@ from typing import Annotated
 import sqlite3
 
 from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import OAuth2PasswordBearer, APIKeyHeader
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 from dotenv import load_dotenv
@@ -25,7 +25,8 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
 # --- Setup ---
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+api_key_header_security = APIKeyHeader(name="Authorization", description="Enter Bearer token in the format: Bearer <token>", auto_error=False)
 
 # --- Password and Token Functions ---
 def verify_password(plain_password: str, hashed_password: str) -> bool:

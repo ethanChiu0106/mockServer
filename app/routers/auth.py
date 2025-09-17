@@ -5,7 +5,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
 
-from .. import crud, error_codes as errors, schemas, security
+from .. import crud, schemas, security
+from .. import error_codes as errors
 from ..database import get_db_conn
 
 router = APIRouter(
@@ -24,13 +25,17 @@ def register_user(
     db: Annotated[sqlite3.Connection, Depends(get_db_conn)],
 ):
     """Register a new user with account and password."""
-    account_pattern = r"^(?=.*[a-zA-Z])(?=.*[0-9])[a-zA-Z0-9]{5,20}$"
+    account_pattern = r"^[a-zA-Z0-9]{5,20}$"
     if not re.match(account_pattern, user_data.account):
-        raise errors.INVALID_ACCOUNT_FORMAT.get_http_exception(status.HTTP_400_BAD_REQUEST)
+        raise errors.INVALID_ACCOUNT_FORMAT.get_http_exception(
+            status.HTTP_400_BAD_REQUEST
+        )
 
     password_pattern = r"^(?=.*[a-zA-Z])(?=.*[0-9])[a-zA-Z0-9]{7,20}$"
     if not re.match(password_pattern, user_data.password):
-        raise errors.INVALID_PASSWORD_FORMAT.get_http_exception(status.HTTP_400_BAD_REQUEST)
+        raise errors.INVALID_PASSWORD_FORMAT.get_http_exception(
+            status.HTTP_400_BAD_REQUEST
+        )
 
     db_user = crud.get_user_by_account(db, account=user_data.account)
     if db_user:
@@ -68,7 +73,7 @@ def login(
 
     token_data = schemas.TokenWithPlayerInfo(
         access_token=access_token,
-        websocket_url=ws_url,
+        ws_url=ws_url,
         player_info=player_info,
     )
     return schemas.ApiResponse(data=token_data)

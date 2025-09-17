@@ -1,17 +1,20 @@
+from typing import Generic, Optional, TypeVar
 
-from pydantic import BaseModel, Field, ConfigDict
-from typing import Optional, TypeVar, Generic
+from pydantic import BaseModel, ConfigDict, Field
 
 # --- Generic API Response Schemas ---
-DataT = TypeVar('DataT')
+DataT = TypeVar("DataT")
+
 
 class ApiResponse(BaseModel, Generic[DataT]):
     code: int = 0
     data: Optional[DataT] = None
 
+
 class ErrorResponse(BaseModel):
     code: int
     msg: str
+
 
 # --- Token Schemas ---
 class Token(BaseModel):
@@ -19,8 +22,10 @@ class Token(BaseModel):
     token_type: str
     websocket_url: str
 
+
 class TokenData(BaseModel):
     account: Optional[str] = None
+
 
 # --- User Schemas ---
 class UserBase(BaseModel):
@@ -28,13 +33,21 @@ class UserBase(BaseModel):
     username: str
     telephone: Optional[str] = None
 
+
 class UserCreate(BaseModel):
     account: str
-    password: str = Field(..., max_length=20)
+    password: str
+
 
 class UserUpdate(BaseModel):
     username: Optional[str] = Field(None, min_length=1)
     telephone: Optional[str] = None
+
+
+class PasswordUpdate(BaseModel):
+    old_password: str
+    new_password: str
+
 
 class UserInDB(UserBase):
     id: int
@@ -48,12 +61,14 @@ class User(UserBase):
 
     model_config = ConfigDict(from_attributes=True)
 
+
 # --- Login Response Schema ---
 class PlayerInfo(BaseModel):
     username: str
     telephone: Optional[str] = None
 
+
 class TokenWithPlayerInfo(BaseModel):
     access_token: str
-    websocket_url: str
+    ws_url: str
     player_info: PlayerInfo
