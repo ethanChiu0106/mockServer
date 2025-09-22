@@ -17,3 +17,12 @@ INVALID_ACCOUNT_FORMAT = ErrorCode(2001, "Invalid account format. Must be 5-20 a
 ACCOUNT_NOT_FOUND = ErrorCode(2002, "Account not found")
 INVALID_PASSWORD_FORMAT = ErrorCode(2003, "Invalid password format. Must be 7-20 characters and contain both letters and numbers.")
 INCORRECT_PASSWORD = ErrorCode(2004, "Incorrect password")
+INVALID_USERNAME_FORMAT = ErrorCode(2005, "Invalid username format. Must be 3-12 characters and contain only Chinese, English, or numbers.")
+
+# WebSocket Errors (3000-3999)
+WEBSOCKET_USER_NOT_FOUND = ErrorCode(3000, "User not found.")
+WEBSOCKET_NEW_NAME_NOT_PROVIDED = ErrorCode(3001, "New name not provided or invalid.")
+WEBSOCKET_UNSUPPORTED_SUBCODE = ErrorCode(3002, "Unsupported subCode.")
+WEBSOCKET_USER_FROM_TOKEN_NOT_FOUND = ErrorCode(3003, "User from token not found.")
+WEBSOCKET_UNSUPPORTED_OPCODE = ErrorCode(3004, "OpCode not supported.")
+WEBSOCKET_INTERNAL_SERVER_ERROR = ErrorCode(3005, "Internal server error.")

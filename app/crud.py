@@ -1,6 +1,7 @@
-
 import sqlite3
 from . import schemas, security, utils
+
+# --- User CRUD ---
 
 def get_user_by_account(db: sqlite3.Connection, account: str) -> schemas.UserInDB | None:
     """Fetch a single user by their account name."""
@@ -61,3 +62,30 @@ def update_user_password(db: sqlite3.Connection, user_id: int, hashed_password: 
         (hashed_password, user_id),
     )
     db.commit()
+
+# --- Item CRUD (In-Memory) ---
+
+# Simulate a database table for items
+FAKE_ITEMS_DB = {
+    1: {"id": 1, "name": "Excalibur", "description": "The legendary sword of King Arthur."},
+    2: {"id": 2, "name": "Health Potion", "description": "Restores 50 HP."},
+    3: {"id": 3, "name": "Mana Potion", "description": "Restores 30 MP."},
+}
+
+def get_items() -> list[schemas.Item]:
+    """Retrieve all items from the in-memory database."""
+    return [schemas.Item(**item) for item in FAKE_ITEMS_DB.values()]
+
+def get_item(item_id: int) -> schemas.Item | None:
+    """Retrieve a single item by its ID from the in-memory database."""
+    item_data = FAKE_ITEMS_DB.get(item_id)
+    if item_data:
+        return schemas.Item(**item_data)
+    return None
+
+def create_item(item: schemas.ItemCreate) -> schemas.Item:
+    """Creates a new item in the in-memory database."""
+    new_id = max(FAKE_ITEMS_DB.keys()) + 1 if FAKE_ITEMS_DB else 1
+    new_item = schemas.Item(id=new_id, **item.model_dump())
+    FAKE_ITEMS_DB[new_id] = new_item.model_dump()
+    return new_item

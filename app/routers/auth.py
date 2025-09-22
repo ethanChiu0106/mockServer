@@ -3,7 +3,7 @@ import sqlite3
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, status, Request
 
 from .. import crud, schemas, security
 from .. import error_codes as errors
@@ -25,14 +25,12 @@ def register_user(
     db: Annotated[sqlite3.Connection, Depends(get_db_conn)],
 ):
     """Register a new user with account and password."""
-    account_pattern = r"^[a-zA-Z0-9]{5,20}$"
-    if not re.match(account_pattern, user_data.account):
+    if not re.match(security.ACCOUNT_PATTERN, user_data.account):
         raise errors.INVALID_ACCOUNT_FORMAT.get_http_exception(
             status.HTTP_400_BAD_REQUEST
         )
 
-    password_pattern = r"^(?=.*[a-zA-Z])(?=.*[0-9])[a-zA-Z0-9]{7,20}$"
-    if not re.match(password_pattern, user_data.password):
+    if not re.match(security.PASSWORD_PATTERN, user_data.password):
         raise errors.INVALID_PASSWORD_FORMAT.get_http_exception(
             status.HTTP_400_BAD_REQUEST
         )
@@ -52,6 +50,7 @@ def register_user(
 
 @router.post("/login", response_model=schemas.ApiResponse[schemas.TokenWithPlayerInfo])
 def login(
+    request: Request, # Add request to get app state
     user_credentials: schemas.UserCreate,
     db: Annotated[sqlite3.Connection, Depends(get_db_conn)],
 ):
@@ -67,7 +66,9 @@ def login(
         data={"sub": user.account}, expires_delta=access_token_expires
     )
 
-    ws_url = f"ws://localhost:8000/ws/{access_token}"
+    # Use the request object to build the ws_url dynamically
+    ws_scheme = "ws" if request.url.scheme == "http" else "wss"
+    ws_url = f"{ws_scheme}://{request.url.netloc}/ws/{access_token}"
 
     player_info = schemas.PlayerInfo(username=user.username, telephone=user.telephone)
 

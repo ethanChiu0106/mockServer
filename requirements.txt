@@ -7,3 +7,4 @@ msgpack
 python-multipart
 requests
 python-dotenv
+Faker
