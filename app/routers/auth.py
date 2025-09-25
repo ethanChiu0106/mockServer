@@ -26,18 +26,18 @@ def register_user(
 ):
     """Register a new user with account and password."""
     if not re.match(security.ACCOUNT_PATTERN, user_data.account):
-        raise errors.INVALID_ACCOUNT_FORMAT.get_http_exception(
+        raise errors.auth.INVALID_ACCOUNT_FORMAT.get_http_exception(
             status.HTTP_400_BAD_REQUEST
         )
 
     if not re.match(security.PASSWORD_PATTERN, user_data.password):
-        raise errors.INVALID_PASSWORD_FORMAT.get_http_exception(
+        raise errors.auth.INVALID_PASSWORD_FORMAT.get_http_exception(
             status.HTTP_400_BAD_REQUEST
         )
 
     db_user = crud.get_user_by_account(db, account=user_data.account)
     if db_user:
-        raise errors.ACCOUNT_ALREADY_REGISTERED.get_http_exception(
+        raise errors.auth.ACCOUNT_ALREADY_REGISTERED.get_http_exception(
             status.HTTP_400_BAD_REQUEST
         )
 
@@ -57,9 +57,9 @@ def login(
     """Authenticate user and return a token with player info."""
     user = crud.get_user_by_account(db, account=user_credentials.account)
     if not user:
-        raise errors.ACCOUNT_NOT_FOUND.get_http_exception(status.HTTP_400_BAD_REQUEST)
+        raise errors.auth.ACCOUNT_NOT_FOUND.get_http_exception(status.HTTP_400_BAD_REQUEST)
     if not security.verify_password(user_credentials.password, user.hashed_password):
-        raise errors.INCORRECT_PASSWORD.get_http_exception(status.HTTP_400_BAD_REQUEST)
+        raise errors.auth.INCORRECT_PASSWORD.get_http_exception(status.HTTP_400_BAD_REQUEST)
 
     access_token_expires = timedelta(minutes=security.ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = security.create_access_token(

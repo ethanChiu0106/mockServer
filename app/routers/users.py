@@ -28,11 +28,11 @@ def update_password(
     """Update current user's password."""
     # Verify old password
     if not security.verify_password(password_update.old_password, current_user.hashed_password):
-        raise errors.INCORRECT_PASSWORD.get_http_exception(status.HTTP_400_BAD_REQUEST)
+        raise errors.auth.INCORRECT_PASSWORD.get_http_exception(status.HTTP_400_BAD_REQUEST)
 
     # Validate new password format
     if not re.match(security.PASSWORD_PATTERN, password_update.new_password):
-        raise errors.INVALID_PASSWORD_FORMAT.get_http_exception(status.HTTP_400_BAD_REQUEST)
+        raise errors.auth.INVALID_PASSWORD_FORMAT.get_http_exception(status.HTTP_400_BAD_REQUEST)
 
     # Hash and update password
     new_hashed_password = security.get_password_hash(password_update.new_password)

@@ -1,5 +1,4 @@
 import logging
-import re
 import sqlite3
 from datetime import datetime
 from typing import Awaitable, Callable
@@ -7,99 +6,33 @@ from typing import Awaitable, Callable
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 from jose import JWTError, jwt
 
-from .. import crud, schemas, security
+from .. import crud, security
 from .. import error_codes as errors
-from ..websocket_helpers import (
-    C2SPlayerFlow,
-    OpCode,
-    create_ws_response,
-    unpack_message,
-)
+from ..websocket_helpers import OpCode, create_ws_response, unpack_message
+from .ws_flows.item_flow import handle_item_flow
+from .ws_flows.player_flow import handle_player_flow
 
 router = APIRouter()
 
 
-# --- Player Flow Handlers ---
+# --- OpCode Handlers ---
 
 
-async def _handle_get_player_info(
-    db: sqlite3.Connection, user: schemas.UserInDB, sub_code: int, message: dict
-) -> bytes:
-    """Handles the GetPlayerInfo sub-code."""
-    logging.info(f'Handling GetPlayerInfo for {user.account}')
-    player_data = {
-        'username': user.username,
-        'telephone': user.telephone,
-    }
-    return create_ws_response(op_code=OpCode.S2CPlayerFlow, sub_code=sub_code, data=player_data)
+async def handle_ping(db: sqlite3.Connection, account: str, message: dict) -> bytes:
+    """Handles Ping and returns Pong."""
+    logging.info('Sending Pong')
+    return create_ws_response(
+        op_code=OpCode.S2CPong,
+        data={'t': datetime.now().isoformat()},
+    )
 
 
-async def _handle_update_name(db: sqlite3.Connection, user: schemas.UserInDB, sub_code: int, message: dict) -> bytes:
-    """Handles the UpdateName sub-code."""
-    new_name = message.get('data', {}).get('name')
-    logging.info(f"Handling UpdateName for {user.account} to '{new_name}'")
-
-    if not new_name or not isinstance(new_name, str):
-        return create_ws_response(
-            op_code=OpCode.S2CPlayerFlow,
-            sub_code=sub_code,
-            success=False,
-            error_code=errors.WEBSOCKET_NEW_NAME_NOT_PROVIDED.code,
-            error_msg=errors.WEBSOCKET_NEW_NAME_NOT_PROVIDED.message,
-        )
-
-    # Validate username format
-    if not re.match(security.USERNAME_PATTERN, new_name):
-        return create_ws_response(
-            op_code=OpCode.S2CPlayerFlow,
-            sub_code=sub_code,
-            success=False,
-            error_code=errors.INVALID_USERNAME_FORMAT.code,
-            error_msg=errors.INVALID_USERNAME_FORMAT.message,
-        )
-
-    update_schema = schemas.UserUpdate(username=new_name)
-    updated_user = crud.update_user(db, user, update_schema)
-    updated_data = {
-        'username': updated_user.username,
-        'telephone': updated_user.telephone,
-    }
-    return create_ws_response(op_code=OpCode.S2CPlayerFlow, sub_code=sub_code, data=updated_data)
-
-
-# --- Dispatch Table ---
-
-PLAYER_FLOW_HANDLERS: dict[int, Callable[[sqlite3.Connection, schemas.UserInDB, int, dict], Awaitable[bytes]]] = {
-    C2SPlayerFlow.GetPlayerInfo.value: _handle_get_player_info,
-    C2SPlayerFlow.UpdateName.value: _handle_update_name,
+# Using a dispatch table for op_codes
+OPCODE_HANDLERS: dict[int, Callable[[sqlite3.Connection, str, dict], Awaitable[bytes]]] = {
+    OpCode.C2SPing.value: handle_ping,
+    OpCode.C2SPlayerFlow.value: handle_player_flow,
+    OpCode.C2SItemFlow.value: handle_item_flow,
 }
-
-
-async def handle_player_flow(db: sqlite3.Connection, account: str, message: dict) -> bytes:
-    """處理 C2SPlayerFlow 的業務邏輯並回傳打包好的二進位回應。"""
-    sub_code = message.get('sub_code')
-
-    user = crud.get_user_by_account(db, account)
-    if not user:
-        return create_ws_response(
-            op_code=OpCode.S2CPlayerFlow,
-            sub_code=sub_code,
-            success=False,
-            error_code=errors.WEBSOCKET_USER_NOT_FOUND.code,
-            error_msg=errors.WEBSOCKET_USER_NOT_FOUND.message,
-        )
-
-    handler = PLAYER_FLOW_HANDLERS.get(sub_code)
-    if handler:
-        return await handler(db, user, sub_code, message)
-    else:
-        return create_ws_response(
-            op_code=OpCode.S2CPlayerFlow,
-            sub_code=sub_code,
-            success=False,
-            error_code=errors.WEBSOCKET_UNSUPPORTED_SUBCODE.code,
-            error_msg=f'{errors.WEBSOCKET_UNSUPPORTED_SUBCODE.message}: {sub_code}',
-        )
 
 
 @router.websocket('/ws/{token}')
@@ -135,19 +68,23 @@ async def websocket_endpoint(websocket: WebSocket, token: str):
             op_code=OpCode.S2CPlayerFlow,
             sub_code=0,
             success=False,
-            error_code=errors.WEBSOCKET_USER_FROM_TOKEN_NOT_FOUND.code,
-            error_msg=errors.WEBSOCKET_USER_FROM_TOKEN_NOT_FOUND.message,
+            error_code=errors.websocket.USER_FROM_TOKEN_NOT_FOUND.code,
+            error_msg=errors.websocket.USER_FROM_TOKEN_NOT_FOUND.message,
         )
         await websocket.send_bytes(error_response)
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
     else:
-        # Send a simple "connected" message
-        logging.info(f'User {account} authenticated. Sending connection success message.')
+        # Send player info on successful connection
+        logging.info(f'User {account} authenticated. Sending player info.')
+        player_data = {
+            'username': user.username,
+            'telephone': user.telephone,
+        }
         connected_message = create_ws_response(
-            op_code=OpCode.S2CPlayerFlow,  # Using a general flow
+            op_code=OpCode.S2CPlayerFlow,
             sub_code=0,  # 0 for system-level notifications like 'connected'
-            data={'message': 'Connection successful'},
+            data=player_data,
         )
         await websocket.send_bytes(connected_message)
 
@@ -160,29 +97,18 @@ async def websocket_endpoint(websocket: WebSocket, token: str):
                 logging.info(f'Received: {message}')
 
                 op_code_val = message.get('op_code')
-                response_bytes = None
 
-                if op_code_val == OpCode.C2SPing.value:
-                    # Handle Ping, return Pong
-                    logging.info('Sending Pong')
-                    response_bytes = create_ws_response(
-                        op_code=OpCode.S2CPong,
-                        data={'t': datetime.now().isoformat()},
-                    )
-
-                elif op_code_val == OpCode.C2SPlayerFlow.value:
-                    # Pass the db connection to the handler
-                    response_bytes = await handle_player_flow(db, account, message)
-
+                handler = OPCODE_HANDLERS.get(op_code_val)
+                if handler:
+                    response_bytes = await handler(db, account, message)
                 else:
-                    # Handle unsupported opcodes
                     logging.warning(f'Unsupported OpCode: {op_code_val}')
                     response_bytes = create_ws_response(
                         op_code=OpCode.S2CPlayerFlow,
                         sub_code=0,
                         success=False,
-                        error_code=errors.WEBSOCKET_UNSUPPORTED_OPCODE.code,
-                        error_msg=f'{errors.WEBSOCKET_UNSUPPORTED_OPCODE.message}: {op_code_val}',
+                        error_code=errors.websocket.UNSUPPORTED_OPCODE.code,
+                        error_msg=f'{errors.websocket.UNSUPPORTED_OPCODE.message}: {op_code_val}',
                     )
 
                 if response_bytes:
@@ -194,7 +120,7 @@ async def websocket_endpoint(websocket: WebSocket, token: str):
                     op_code=OpCode.S2CPlayerFlow,
                     sub_code=0,
                     success=False,
-                    error_code=errors.WEBSOCKET_INTERNAL_SERVER_ERROR.code,
+                    error_code=errors.websocket.INTERNAL_SERVER_ERROR.code,
                     error_msg=str(e),
                 )
                 await websocket.send_bytes(error_response)
