@@ -16,7 +16,7 @@ from .database import get_db_conn
 ACCOUNT_PATTERN = r'^[a-zA-Z0-9]{5,20}$'
 PASSWORD_PATTERN = r'^(?=.*[a-zA-Z])(?=.*[0-9])[a-zA-Z0-9]{7,20}$'
 USERNAME_PATTERN = r'^[\u4e00-\u9fa5a-zA-Z0-9]{3,12}$'
-TELEPHONE_PATTERN = r'^\+[1-9]\d{1,14}$'
+TELEPHONE_PATTERN = r'^09\d{8}$'
 
 # Load environment variables from .env file
 load_dotenv()

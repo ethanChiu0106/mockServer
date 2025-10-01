@@ -79,32 +79,31 @@ def update_user_password(db: sqlite3.Connection, user_id: int, hashed_password: 
     db.commit()
 
 
-# --- Item CRUD (In-Memory) ---
-
-# Simulate a database table for items
-FAKE_ITEMS_DB = {
-    1: {'id': 1, 'name': 'Excalibur', 'description': 'The legendary sword of King Arthur.'},
-    2: {'id': 2, 'name': 'Health Potion', 'description': 'Restores 50 HP.'},
-    3: {'id': 3, 'name': 'Mana Potion', 'description': 'Restores 30 MP.'},
-}
+# --- Item CRUD ---
 
 
-def get_items() -> list[schemas.Item]:
-    """Retrieve all items from the in-memory database."""
-    return [schemas.Item(**item) for item in FAKE_ITEMS_DB.values()]
+def get_items(db: sqlite3.Connection) -> list[schemas.Item]:
+    """Retrieve all items from the database."""
+    cursor = db.cursor()
+    cursor.execute('SELECT * FROM items')
+    items = cursor.fetchall()
+    return [schemas.Item.model_validate(dict(item)) for item in items]
 
 
-def get_item(item_id: int) -> schemas.Item | None:
-    """Retrieve a single item by its ID from the in-memory database."""
-    item_data = FAKE_ITEMS_DB.get(item_id)
-    if item_data:
-        return schemas.Item(**item_data)
+def get_item(db: sqlite3.Connection, item_id: int) -> schemas.Item | None:
+    """Retrieve a single item by its ID from the database."""
+    cursor = db.cursor()
+    cursor.execute('SELECT * FROM items WHERE id = ?', (item_id,))
+    item_row = cursor.fetchone()
+    if item_row:
+        return schemas.Item.model_validate(dict(item_row))
     return None
 
 
-def create_item(item: schemas.ItemCreate) -> schemas.Item:
-    """Creates a new item in the in-memory database."""
-    new_id = max(FAKE_ITEMS_DB.keys()) + 1 if FAKE_ITEMS_DB else 1
-    new_item = schemas.Item(id=new_id, **item.model_dump())
-    FAKE_ITEMS_DB[new_id] = new_item.model_dump()
-    return new_item
+def create_item(db: sqlite3.Connection, item: schemas.ItemCreate) -> schemas.Item:
+    """Creates a new item in the database."""
+    cursor = db.cursor()
+    cursor.execute('INSERT INTO items (name, description) VALUES (?, ?)', (item.name, item.description))
+    db.commit()
+    new_id = cursor.lastrowid
+    return schemas.Item(id=new_id, **item.model_dump())

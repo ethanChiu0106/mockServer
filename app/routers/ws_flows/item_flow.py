@@ -25,7 +25,7 @@ async def _handle_get_item_by_id(
     db: sqlite3.Connection, user: schemas.UserInDB, sub_code: int, message: dict
 ) -> bytes:
     """Handles the GetItemById sub-code."""
-    item_id = message.get("data", {}).get("id")
+    item_id = message.get("data", {}).get("item_id")
     logging.info(f"Handling GetItemById for {user.account} with item_id {item_id}")
 
     if item_id is None:

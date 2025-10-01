@@ -6,11 +6,11 @@ from fastapi import FastAPI, Request
 DATABASE_FILE = "users.db"
 
 def init_db():
-    """Initialize the SQLite database and create the users table if it doesn't exist."""
-    # This connection is temporary, only for initialization.
+    """Initialize the SQLite database and create tables if they don't exist."""
     with sqlite3.connect(DATABASE_FILE) as conn:
         cursor = conn.cursor()
-        # Create table only if it doesn't exist.
+
+        # Create users table
         cursor.execute(
             """
             CREATE TABLE IF NOT EXISTS users (
@@ -22,6 +22,28 @@ def init_db():
             )
             """
         )
+
+        # Create items table
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                description TEXT
+            )
+            """
+        )
+
+        # Check if items table is empty and insert initial data if it is
+        cursor.execute("SELECT COUNT(*) FROM items")
+        if cursor.fetchone()[0] == 0:
+            initial_items = [
+                ('Excalibur', 'The legendary sword of King Arthur.'),
+                ('Health Potion', 'Restores 50 HP.'),
+                ('Mana Potion', 'Restores 30 MP.')
+            ]
+            cursor.executemany("INSERT INTO items (name, description) VALUES (?, ?)", initial_items)
+
         conn.commit()
     print("Database initialized.")
 
