@@ -41,12 +41,3 @@ def read_item(item_id: int, db: sqlite3.Connection = Depends(get_db_conn)):
         error = error_codes.websocket.item.NOT_FOUND
         return JSONResponse(status_code=404, content={'code': error.code, 'msg': error.message})
     return schemas.ApiResponse(data=db_item)
-
-
-@router.post('/', response_model=schemas.ApiResponse[schemas.Item], status_code=201)
-def create_item(item: schemas.ItemCreate, db: sqlite3.Connection = Depends(get_db_conn)):
-    """
-    Create a new item.
-    """
-    new_item = crud.create_item(db, item=item)
-    return schemas.ApiResponse(data=new_item)

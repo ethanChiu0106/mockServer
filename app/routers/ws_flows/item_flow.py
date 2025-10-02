@@ -50,43 +50,11 @@ async def _handle_get_item_by_id(
     return create_ws_response(op_code=OpCode.S2CItemFlow, sub_code=sub_code, data=db_item.model_dump())
 
 
-async def _handle_create_item(
-    db: sqlite3.Connection, user: schemas.UserInDB, sub_code: int, message: dict
-) -> bytes:
-    """Handles the CreateItem sub-code."""
-    item_data = message.get("data")
-    logging.info(f"Handling CreateItem for {user.account} with data {item_data}")
-
-    if not item_data:
-        return create_ws_response(
-            op_code=OpCode.S2CItemFlow,
-            sub_code=sub_code,
-            success=False,
-            error_code=errors.websocket.item.DATA_NOT_PROVIDED.code,
-            error_msg=errors.websocket.item.DATA_NOT_PROVIDED.message,
-        )
-
-    try:
-        item_create = schemas.ItemCreate(**item_data)
-    except Exception:
-        return create_ws_response(
-            op_code=OpCode.S2CItemFlow,
-            sub_code=sub_code,
-            success=False,
-            error_code=errors.websocket.item.INVALID_DATA.code,
-            error_msg=errors.websocket.item.INVALID_DATA.message,
-        )
-
-    new_item = crud.create_item(db, item=item_create)
-    return create_ws_response(op_code=OpCode.S2CItemFlow, sub_code=sub_code, data=new_item.model_dump())
-
-
 # --- Dispatch Table ---
 
 ITEM_FLOW_HANDLERS: dict[int, Callable[[sqlite3.Connection, schemas.UserInDB, int, dict], Awaitable[bytes]]] = {
     C2SItemFlow.GetAllItems.value: _handle_get_all_items,
     C2SItemFlow.GetItemById.value: _handle_get_item_by_id,
-    C2SItemFlow.CreateItem.value: _handle_create_item,
 }
 
 

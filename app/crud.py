@@ -98,12 +98,3 @@ def get_item(db: sqlite3.Connection, item_id: int) -> schemas.Item | None:
     if item_row:
         return schemas.Item.model_validate(dict(item_row))
     return None
-
-
-def create_item(db: sqlite3.Connection, item: schemas.ItemCreate) -> schemas.Item:
-    """Creates a new item in the database."""
-    cursor = db.cursor()
-    cursor.execute('INSERT INTO items (name, description) VALUES (?, ?)', (item.name, item.description))
-    db.commit()
-    new_id = cursor.lastrowid
-    return schemas.Item(id=new_id, **item.model_dump())
