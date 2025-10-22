@@ -1,0 +1,31 @@
+# Git
+.git
+.gitignore
+
+# Docker
+.dockerignore
+Dockerfile
+
+# Python virtual environment
+.venv/
+venv/
+
+# Python bytecode and cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Build artifacts
+pytest_auto_test.egg-info/
+build/
+dist/
+*.egg-info
+
+# Runtime data and logs
+*.db
+*.db-journal
+*.log
+
+# Other generated files
+codebase.txt
