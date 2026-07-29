@@ -1,7 +1,7 @@
-
 import random
 import string
 from faker import Faker
+
 
 def generate_random_username(suffix_length: int = 3) -> str:
     """
@@ -12,4 +12,3 @@ def generate_random_username(suffix_length: int = 3) -> str:
     alphanumeric_chars = string.ascii_letters + string.digits
     random_suffix = ''.join(random.choices(alphanumeric_chars, k=suffix_length))
     return f'{name}{random_suffix}'
-

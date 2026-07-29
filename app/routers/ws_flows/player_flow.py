@@ -134,4 +134,3 @@ async def handle_player_flow(db: sqlite3.Connection, account: str, message: dict
             error_code=errors.websocket.UNSUPPORTED_SUBCODE.code,
             error_msg=f'{errors.websocket.UNSUPPORTED_SUBCODE.message}: {sub_code}',
         )
-

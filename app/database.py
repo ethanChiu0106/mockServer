@@ -1,9 +1,9 @@
-
 import sqlite3
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 
-DATABASE_FILE = "users.db"
+DATABASE_FILE = 'users.db'
+
 
 def init_db():
     """Initialize the SQLite database and create tables if they don't exist."""
@@ -35,17 +35,18 @@ def init_db():
         )
 
         # Check if items table is empty and insert initial data if it is
-        cursor.execute("SELECT COUNT(*) FROM items")
+        cursor.execute('SELECT COUNT(*) FROM items')
         if cursor.fetchone()[0] == 0:
             initial_items = [
                 ('Excalibur', 'The legendary sword of King Arthur.'),
                 ('Health Potion', 'Restores 50 HP.'),
-                ('Mana Potion', 'Restores 30 MP.')
+                ('Mana Potion', 'Restores 30 MP.'),
             ]
-            cursor.executemany("INSERT INTO items (name, description) VALUES (?, ?)", initial_items)
+            cursor.executemany('INSERT INTO items (name, description) VALUES (?, ?)', initial_items)
 
         conn.commit()
-    print("Database initialized.")
+    print('Database initialized.')
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -55,10 +56,11 @@ async def lifespan(app: FastAPI):
     db_conn = sqlite3.connect(DATABASE_FILE, check_same_thread=False)
     db_conn.row_factory = sqlite3.Row
     app.state.db = db_conn
-    print("Database connection opened.")
+    print('Database connection opened.')
     yield
     db_conn.close()
-    print("Database connection closed.")
+    print('Database connection closed.')
+
 
 def get_db_conn(request: Request) -> sqlite3.Connection:
     """Dependency to get the shared database connection from app.state."""
